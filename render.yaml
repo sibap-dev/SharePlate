@@ -2,6 +2,7 @@ services:
   - type: web
     name: shareplate-api
     runtime: node
+    plan: free
     rootDir: Server
     buildCommand: npm ci
     startCommand: npm start

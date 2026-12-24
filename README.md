@@ -161,6 +161,7 @@ The external rewrite keeps browser requests same-origin while the API runs separ
 The root `render.yaml` defines the API web service. Create a Render Blueprint from the repository root; Render detects this file automatically. It configures:
 
 - Root directory: `Server`
+- Instance plan: `free`
 - Build command: `npm ci`
 - Start command: `npm start`
 - Health check: `/ready`
@@ -184,6 +185,7 @@ Set the following environment variables in the Render dashboard. Do not store pr
 Production startup requires MongoDB, exact HTTPS `CLIENT_ORIGIN`, HTTPS `CLIENT_URL` whose origin is allowed, SMTP settings, and `PICKUP_AREAS`. Configure Atlas with a dedicated least-privilege database user, TLS, backups, and a tested restore procedure. Do not make the database generally reachable from the internet; configure network access for the selected API hosting plan.
 
 Render supplies `PORT`. For Atlas Network Access, add the published outbound IP ranges for the Render service's region, or use dedicated outbound IPs if configured. These regional ranges are shared with other Render services; do not allow all internet addresses.
+The Free web service can spin down when idle, so its first request after inactivity may be delayed.
 
 The API uses in-memory rate-limit counters, which are local to the Render process. If the service is scaled to multiple instances, use a shared rate-limit store before relying on the limits as a global throttle.
 
