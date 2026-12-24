@@ -146,7 +146,7 @@ The Client build is written to `Client/dist`. The CI workflow in `.github/workfl
 
 The root `vercel.json` defines the Vercel `client` service from `Client/`. Import the repository with the **repository root** as the Vercel project root; do not set it to `Client`.
 
-The Client is public on all paths other than the API and health routes. Vercel proxies `/api/:path*`, `/health`, and `/ready` to Render. The rewrite destination currently assumes Render's default URL is `https://shareplate-api.onrender.com`; replace it with the exact service URL shown by Render if it differs.
+The Client is public on all paths other than the API and health routes. Vercel proxies `/api/:path*`, `/health`, and `/ready` to `https://shareplate-api-8f67.onrender.com`.
 
 1. Import the GitHub repository into Vercel and select the deployment branch.
 2. Keep the project root at the repository root. Do not override per-service build settings from `vercel.json`.

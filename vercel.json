@@ -18,15 +18,15 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://shareplate-api.onrender.com/api/:path*"
+      "destination": "https://shareplate-api-8f67.onrender.com/api/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://shareplate-api.onrender.com/health"
+      "destination": "https://shareplate-api-8f67.onrender.com/health"
     },
     {
       "source": "/ready",
-      "destination": "https://shareplate-api.onrender.com/ready"
+      "destination": "https://shareplate-api-8f67.onrender.com/ready"
     },
     {
       "source": "/(.*)",
