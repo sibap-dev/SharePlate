@@ -1,5 +1,13 @@
 # SharePlate
 
+## Problem Statement
+
+Edible surplus food is often discarded while people nearby may be looking for food. Sharing it informally can be difficult because people need a simple way to discover available food and coordinate a pickup without exposing private details publicly.
+
+## How SharePlate Helps
+
+SharePlate gives neighbors a shared place to post surplus food, browse listings, and request a pickup. Owners can review requests, and detailed pickup instructions remain private to the owner and the accepted claimant. This helps make local food sharing easier to coordinate while respecting participants' privacy.
+
 **Live site:** [shareplate-wine.vercel.app](https://shareplate-wine.vercel.app/)
 
 SharePlate is a one-city food-sharing pilot. Neighbors can post surplus food, request a pickup, and coordinate through a privacy-conscious claim flow. The project includes a React single-page web client and an Express API backed by MongoDB.
