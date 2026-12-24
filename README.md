@@ -1,5 +1,7 @@
 # SharePlate
 
+**Live site:** [shareplate-wine.vercel.app](https://shareplate-wine.vercel.app/)
+
 SharePlate is a one-city food-sharing pilot. Neighbors can post surplus food, request a pickup, and coordinate through a privacy-conscious claim flow. The project includes a React single-page web client and an Express API backed by MongoDB.
 
 > **Hosting note:** Vercel hosts the React Client. The Express API runs as a separate Render service, and MongoDB remains an external managed database such as MongoDB Atlas.
