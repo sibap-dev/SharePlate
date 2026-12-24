@@ -14,32 +14,6 @@ const reportsRouter = require("./routes/reports");
 
 const app = express();
 app.disable("x-powered-by");
-let runtimeConfig = null;
-let mongoConnectionPromise = null;
-
-function applyConfig(config) {
-  runtimeConfig = config;
-  app.locals.config = config;
-  if (config.trustProxy) app.set("trust proxy", 1);
-}
-
-async function connectToDatabase() {
-  if (mongoose.connection.readyState === 1) return;
-  if (!runtimeConfig) throw new Error("Server configuration has not been loaded");
-  if (!mongoConnectionPromise) {
-    mongoConnectionPromise = mongoose.connect(runtimeConfig.mongoUri, { serverSelectionTimeoutMS: 5000 })
-      .then(
-        () => {
-          mongoConnectionPromise = null;
-        },
-        (error) => {
-          mongoConnectionPromise = null;
-          throw error;
-        }
-      );
-  }
-  await mongoConnectionPromise;
-}
 
 const defaultOrigins = process.env.NODE_ENV === "production"
   ? []
@@ -55,17 +29,6 @@ app.locals.config = {
 };
 
 app.use(requestContext);
-app.use((req, _res, next) => {
-  if (runtimeConfig || (process.env.NODE_ENV === "test" && process.env.VERCEL !== "1")) {
-    return next();
-  }
-  try {
-    applyConfig(loadConfig());
-    return next();
-  } catch (error) {
-    return next(error);
-  }
-});
 app.use(securityHeaders);
 app.use(cors({
   origin(origin, callback) {
@@ -83,23 +46,11 @@ app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok" });
 });
 
-app.get("/ready", async (_req, res) => {
-  try {
-    await connectToDatabase();
-    return res.status(200).json({ status: "ready" });
-  } catch (error) {
-    console.error(JSON.stringify({
-      level: "error",
-      event: "database_not_ready",
-      errorType: error.name,
-    }));
-    return res.status(503).json({ status: "not_ready" });
-  }
+app.get("/ready", (_req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "not_ready" });
 });
 
-app.use("/api", (req, res, next) => {
-  connectToDatabase().then(() => next()).catch(next);
-});
 app.use("/api/listings", listingsRouter);
 app.use("/api/claims", claimsRouter);
 app.use("/api/reports", reportsRouter);
@@ -109,8 +60,9 @@ app.use(errorHandler);
 
 async function start() {
   const config = loadConfig();
-  applyConfig(config);
-  await connectToDatabase();
+  app.locals.config = config;
+  if (config.trustProxy) app.set("trust proxy", 1);
+  await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 5000 });
   return app.listen(config.port, () => {
     console.log(JSON.stringify({
       level: "info",
@@ -128,6 +80,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = app;
-module.exports.app = app;
-module.exports.start = start;
+module.exports = { app, start };

@@ -8,7 +8,6 @@ const Report = require("../src/models/Report");
 const User = require("../src/models/User");
 const UserSession = require("../src/models/UserSession");
 const { hashToken } = require("../src/services/auth");
-const server = require("../src/server");
 
 jest.mock("../src/services/email", () => ({
   sendAccountNotice: jest.fn().mockResolvedValue(undefined),
@@ -17,7 +16,7 @@ jest.mock("../src/services/email", () => ({
 }));
 
 const { sendClaimNotice } = require("../src/services/email");
-const { app } = server;
+const { app } = require("../src/server");
 
 let mongoServer;
 let nextEmail = 1;
@@ -98,12 +97,6 @@ afterAll(async () => {
 });
 
 describe("SharePlate API", () => {
-  test("exports its Express app as the Vercel function entrypoint", () => {
-    expect(typeof server).toBe("function");
-    expect(server.app).toBe(server);
-    expect(typeof server.start).toBe("function");
-  });
-
   test("returns the health status", async () => {
     const response = await request(app).get("/health");
 
@@ -120,35 +113,6 @@ describe("SharePlate API", () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: "ready" });
     expect(JSON.stringify(response.body)).not.toContain("mongodb");
-  });
-
-  test("loads Vercel runtime configuration before handling API requests", async () => {
-    const previousVercel = process.env.VERCEL;
-    const previousMongoUri = process.env.MONGO_URI;
-    process.env.VERCEL = "1";
-    process.env.MONGO_URI = mongoServer.getUri();
-
-    try {
-      await mongoose.disconnect();
-      const [sessionResponse, areasResponse] = await Promise.all([
-        request(app).get("/api/auth/me").expect(200),
-        request(app).get("/api/listings/areas").expect(200),
-      ]);
-      expect(sessionResponse.body).toEqual({ user: null, csrfToken: null });
-      expect(areasResponse.body.areas).toEqual([
-        "North neighborhood",
-        "Central neighborhood",
-        "South neighborhood",
-      ]);
-      expect(mongoose.connection.readyState).toBe(1);
-      expect(app.locals.config.mongoUri).toBe(mongoServer.getUri());
-      await request(app).get("/api/auth/me").expect(200);
-    } finally {
-      if (previousVercel === undefined) delete process.env.VERCEL;
-      else process.env.VERCEL = previousVercel;
-      if (previousMongoUri === undefined) delete process.env.MONGO_URI;
-      else process.env.MONGO_URI = previousMongoUri;
-    }
   });
 
   test("does not grant credentialed CORS to an unconfigured origin", async () => {

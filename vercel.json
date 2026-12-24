@@ -13,32 +13,20 @@
           "destination": "/index.html"
         }
       ]
-    },
-    "api": {
-      "root": "Server",
-      "framework": "express",
-      "entrypoint": "src/server.js",
-      "installCommand": "npm ci"
     }
   },
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "api"
-      }
+      "source": "/api/:path*",
+      "destination": "https://shareplate-api.onrender.com/api/:path*"
     },
     {
       "source": "/health",
-      "destination": {
-        "service": "api"
-      }
+      "destination": "https://shareplate-api.onrender.com/health"
     },
     {
       "source": "/ready",
-      "destination": {
-        "service": "api"
-      }
+      "destination": "https://shareplate-api.onrender.com/ready"
     },
     {
       "source": "/(.*)",

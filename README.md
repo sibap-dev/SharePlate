@@ -2,7 +2,7 @@
 
 SharePlate is a one-city food-sharing pilot. Neighbors can post surplus food, request a pickup, and coordinate through a privacy-conscious claim flow. The project includes a React single-page web client and an Express API backed by MongoDB.
 
-> **Hosting note:** The root `vercel.json` configures the React Client and Express API as Vercel Services in one project. MongoDB remains an external managed database such as MongoDB Atlas; it is not a Vercel service.
+> **Hosting note:** Vercel hosts the React Client. The Express API runs as a separate Render service, and MongoDB remains an external managed database such as MongoDB Atlas.
 
 ## Features
 
@@ -21,19 +21,20 @@ SharePlate is a one-city food-sharing pilot. Neighbors can post surplus food, re
 | Component | Technology | Local address | Hosting setup |
 | --- | --- | --- | --- |
 | Web client | React, Vite, React Router | `http://localhost:5173` | Vercel Service named `client`, rooted at `Client` |
-| API | Node.js, Express, Mongoose | `http://localhost:5000` | Vercel Service named `api`, rooted at `Server` |
+| API | Node.js, Express, Mongoose | `http://localhost:5000` | Render web service rooted at `Server` |
 | Database | MongoDB | Your local/managed MongoDB URL | MongoDB Atlas recommended for hosted use |
 | Email | Nodemailer over SMTP | Optional locally | SMTP needed for reset links and notifications |
 
-The browser sends credentialed requests to the public `/api` route on the same Vercel origin. The Vercel rewrite forwards those requests to the API Service while preserving the `/api` path. The app uses an HttpOnly, SameSite=Lax session cookie and CSRF tokens. MongoDB is reached only by the API Service. No service binding is needed: the browser calls the API through its public rewrite, and no server-side service calls another Vercel Service.
+The browser sends credentialed requests to `/api` on the Vercel origin. A Vercel external rewrite proxies those requests to Render while preserving the `/api` path, keeping browser requests same-origin for the HttpOnly, SameSite=Lax session cookie and CSRF flow. Render connects to MongoDB Atlas. No service binding is used.
 
 ## Repository layout
 
 ```text
 .
 ├── Client/                  # React/Vite application, tests, and local dev proxy
-├── Server/                  # Express API, tests, migration script, Render config
-├── vercel.json              # Vercel Services, service roots, and public rewrites
+├── Server/                  # Express API, tests, and migration script
+├── vercel.json              # Vercel Client service and API proxy rewrites
+├── render.yaml              # Render API Blueprint
 ├── .github/workflows/ci.yml # Test, build, and dependency-audit workflow
 └── README.md
 ```
@@ -141,45 +142,30 @@ npm --prefix Client run build
 
 The Client build is written to `Client/dist`. The CI workflow in `.github/workflows/ci.yml` runs on pull requests and pushes to `main`; it installs from the lockfiles, runs both test suites, builds the Client, and audits production dependencies. High-severity dependency audit findings fail the workflow and should be resolved before release.
 
-## Vercel Services deployment
+## Vercel Client deployment
 
-The root `vercel.json` is the project configuration. Import the repository with the **repository root** as the Vercel project root; do not set it to `Client`, because the configuration references both `Client` and `Server`.
+The root `vercel.json` defines the Vercel `client` service from `Client/`. Import the repository with the **repository root** as the Vercel project root; do not set it to `Client`.
 
-The proposed service names and public paths are:
+The Client is public on all paths other than the API and health routes. Vercel proxies `/api/:path*`, `/health`, and `/ready` to Render. The rewrite destination currently assumes Render's default URL is `https://shareplate-api.onrender.com`; replace it with the exact service URL shown by Render if it differs.
 
-| Service | Root | Public route | Purpose |
-| --- | --- | --- | --- |
-| `client` | `Client` | `/(.*)` catch-all | Vite SPA |
-| `api` | `Server` | `/api/(.*)`, `/health`, and `/ready` | Express API and probes |
+1. Import the GitHub repository into Vercel and select the deployment branch.
+2. Keep the project root at the repository root. Do not override per-service build settings from `vercel.json`.
+3. Set `VITE_API_BASE_URL=/api` in Vercel if you want to make the same-origin API path explicit. It is not secret.
+4. Confirm the deployment domain, for example `https://shareplate-wine.vercel.app`; use that exact HTTPS origin for the Render `CLIENT_ORIGIN` and `CLIENT_URL`.
+5. Test registration/sign-in, session persistence, logout, listing and claim flows, password reset, and public/private pickup details after the Render API is connected.
 
-`/api/(.*)` is listed before the Client catch-all. Vercel preserves the original path, so Express continues receiving `/api/...`. `/health` and `/ready` are routed to the API. There are no internal-only services or service bindings: browser requests need the public API route, while the API connects to MongoDB Atlas directly.
+The external rewrite keeps browser requests same-origin while the API runs separately. Do not set `VITE_API_BASE_URL` to the raw Render host unless you also reconfigure cookie and cross-origin behavior.
 
-1. Import the GitHub repository into Vercel and choose the desired deployment branch.
-2. Keep the Vercel project root at the repository root. The per-service settings in `vercel.json` build `Client` with Vite and run the Express API from `Server/src/server.js`.
-3. Configure the required environment variables for the API, listed below. Vercel Services share project environment variables. Do not prefix secrets with `VITE_`; only `VITE_*` values are intentionally exposed to the Client build.
-4. Add a custom domain and test the deployment. Set `CLIENT_ORIGIN` to the exact HTTPS Vercel origin and `CLIENT_URL` to the HTTPS frontend URL used by password-reset links.
-5. Test registration and sign-in, session persistence, logout, listing and claim flows, password reset, health/readiness endpoints, and public/private pickup details. Use a separate staging database and credentials for previews.
+## Render API deployment
 
-Because the API uses SameSite=Lax cookies, prefer the Vercel frontend and API under the same registrable domain if using separate hostnames (for example, `share.example.com` and `api.share.example.com`). Configure exact CORS origins, HTTPS, and Atlas network access for the Vercel API's outbound connections. Do not allow database access from all IP addresses as a shortcut.
-
-The API connects to MongoDB on demand and reuses the connection within a warm function instance. MongoDB is external to Vercel and must remain reachable from the API runtime.
-
-The API currently uses in-memory rate-limit counters. Vercel function instances do not share that memory, so these limits are not a global throttle across scaled or cold instances. Add a shared rate-limit store or configure suitable Vercel Firewall protections before relying on them for production abuse prevention.
-
-## Alternative API hosting on Render
-
-`Server/render.yaml` remains available for running the Express API on Render instead of as a Vercel Service. Create a Render Blueprint and set its Blueprint path to `Server/render.yaml`. It configures:
+The root `render.yaml` defines the API web service. Create a Render Blueprint from the repository root; Render detects this file automatically. It configures:
 
 - Root directory: `Server`
 - Build command: `npm ci`
 - Start command: `npm start`
 - Health check: `/ready`
 
-If using this alternative, set the Client's `VITE_API_BASE_URL` to the Render API URL ending in `/api` and configure the API's `CLIENT_ORIGIN` for the Vercel site. A Vercel internal service rewrite cannot reach a separate Render service.
-
-## Required API environment variables
-
-Set these in the Vercel project's environment settings for the intended deployment environment, or in the Render dashboard if using Render. Do not store production secrets in the repository.
+Set the following environment variables in the Render dashboard. Do not store production secrets in the repository.
 
 | Variable | Required hosted value |
 | --- | --- |
@@ -192,12 +178,14 @@ Set these in the Vercel project's environment settings for the intended deployme
 | `SMTP_USER`, `SMTP_PASS` | SMTP credentials; secret |
 | `EMAIL_FROM` | Verified sender address |
 | `PICKUP_AREAS` | Comma-separated coarse public neighborhood labels, never street addresses |
-| `TRUST_PROXY` | Set to `true` behind Vercel or Render's proxy |
+| `TRUST_PROXY` | Set to `true` behind Render's proxy |
 | `LOG_LEVEL` | `info` for the pilot |
 
 Production startup requires MongoDB, exact HTTPS `CLIENT_ORIGIN`, HTTPS `CLIENT_URL` whose origin is allowed, SMTP settings, and `PICKUP_AREAS`. Configure Atlas with a dedicated least-privilege database user, TLS, backups, and a tested restore procedure. Do not make the database generally reachable from the internet; configure network access for the selected API hosting plan.
 
-Render supplies `PORT`; the Vercel Express Service is invoked as a function and does not need a listening port.
+Render supplies `PORT`. For Atlas Network Access, add the published outbound IP ranges for the Render service's region, or use dedicated outbound IPs if configured. These regional ranges are shared with other Render services; do not allow all internet addresses.
+
+The API uses in-memory rate-limit counters, which are local to the Render process. If the service is scaled to multiple instances, use a shared rate-limit store before relying on the limits as a global throttle.
 
 ## Data migration and rollback
 
